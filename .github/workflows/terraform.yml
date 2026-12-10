@@ -1,0 +1,123 @@
+name: "Terraform GitOps Pipeline"
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  id-token: write      # Required for OIDC Federation token exchange
+  contents: read       # Required to checkout the codebase
+  pull-requests: write # Required to post plan comments on PRs
+
+jobs:
+  terraform-plan:
+    name: "Terraform Plan"
+    runs-on: ubuntu-latest
+    env:
+      ARM_CLIENT_ID: "0904ad42-5091-4966-86cd-088e523f7f0c"       # Your Managed Identity Client ID
+      ARM_SUBSCRIPTION_ID: "caa004bf-c387-4531-af57-6ded288670fd" # Your Azure Subscription ID
+      ARM_TENANT_ID: "577b61fe-cdad-4665-92e3-c739ad3d3f28"       # Your Azure Tenant ID
+      ARM_USE_OIDC: "true"
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.5.7"
+
+      - name: Terraform Format check
+        run: terraform fmt -check
+
+      - name: Azure Login via OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.ARM_CLIENT_ID }}
+          tenant-id: ${{ env.ARM_TENANT_ID }}
+          subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        id: plan
+        run: terraform plan -out=tfplan -no-color
+
+      # Only post comments on Pull Requests
+      - name: Post Plan Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const output = `#### Terraform Format and Style 🖌
+            #### Terraform Initialization ⚙️
+            #### Terraform Validation 🤖
+            #### Terraform Plan 📖
+            
+            *Pushed by: @${{ github.actor }}*`;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: output
+            })
+
+      # Save plan file as a pipeline artifact for deployment
+      - name: Upload Plan Artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan
+          path: tfplan
+          retention-days: 2
+
+  terraform-apply:
+    name: "Terraform Apply"
+    needs: terraform-plan
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: test # 👈 Manual approval gate configured in GitHub Environments
+    concurrency:
+      group: terraform-apply
+      cancel-in-progress: false # Do not cancel mid-run applies
+    env:
+      ARM_CLIENT_ID: "0904ad42-5091-4966-86cd-088e523f7f0c"
+      ARM_SUBSCRIPTION_ID: "caa004bf-c387-4531-af57-6ded288670fd"
+      ARM_TENANT_ID: "577b61fe-cdad-4665-92e3-c739ad3d3f28"
+      ARM_USE_OIDC: "true"
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.5.7"
+
+      - name: Download Plan Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan
+
+      - name: Azure Login via OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ env.ARM_CLIENT_ID }}
+          tenant-id: ${{ env.ARM_TENANT_ID }}
+          subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan

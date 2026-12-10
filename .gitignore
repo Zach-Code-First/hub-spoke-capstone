@@ -1,0 +1,22 @@
+# Local SSH keys
+keys/id_rsa
+keys/id_rsa.pub
+
+# Local Terraform directories
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+
+# Terraform variables and state lock files
+*.tfvars
+*.tfvars.json
+override.tf
+override.tf.json
+_override.tf
+_override.tf.json
+
+# Local development files
+.terraform.lock.hcl
+*.tfplan
