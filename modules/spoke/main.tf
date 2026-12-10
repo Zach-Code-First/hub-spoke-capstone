@@ -102,7 +102,7 @@ resource "azurerm_linux_virtual_machine" "vm" {
   name                            = "vm-${var.spoke_name}-sdc"
   resource_group_name             = var.resource_group_name
   location                        = var.location
-  size                            = "Standard_B1s"
+  size                            = "Standard_D2as_v5"
   admin_username                  = "capstoneadmin"
   disable_password_authentication = true
   tags                            = var.tags
