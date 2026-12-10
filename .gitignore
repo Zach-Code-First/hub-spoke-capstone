@@ -1,6 +1,5 @@
-# Local SSH keys
+# Ignore only the private SSH key
 keys/id_rsa
-keys/id_rsa.pub
 
 # Local Terraform directories
 .terraform/
