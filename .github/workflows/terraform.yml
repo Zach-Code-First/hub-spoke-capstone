@@ -31,12 +31,6 @@ jobs:
         with:
           terraform_version: "1.5.7"
 
-      # Generate dummy keys in the workspace so Terraform is satisfied
-      - name: Generate Temporary SSH Keys
-        run: |
-          mkdir -p keys
-          ssh-keygen -t rsa -b 4096 -f ./keys/id_rsa -N ""
-
       - name: Azure Login via OIDC
         uses: azure/login@v2
         with:
@@ -106,12 +100,6 @@ jobs:
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.5.7"
-
-      # Re-generate key files for the apply job container since it runs on a clean VM
-      - name: Generate Temporary SSH Keys
-        run: |
-          mkdir -p keys
-          ssh-keygen -t rsa -b 4096 -f ./keys/id_rsa -N ""
 
       - name: Download Plan Artifact
         uses: actions/download-artifact@v4
