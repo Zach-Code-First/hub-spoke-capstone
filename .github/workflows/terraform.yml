@@ -31,6 +31,12 @@ jobs:
         with:
           terraform_version: "1.5.7"
 
+      # Generate dummy keys in the workspace so Terraform is satisfied
+      - name: Generate Temporary SSH Keys
+        run: |
+          mkdir -p keys
+          ssh-keygen -t rsa -b 4096 -f ./keys/id_rsa -N ""
+
       - name: Azure Login via OIDC
         uses: azure/login@v2
         with:
@@ -83,7 +89,7 @@ jobs:
     needs: terraform-plan
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: test # 👈 Manual approval gate configured in GitHub Environments
+    environment: test # Manual approval gate configured in GitHub Environments
     concurrency:
       group: terraform-apply
       cancel-in-progress: false # Do not cancel mid-run applies
@@ -100,6 +106,12 @@ jobs:
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.5.7"
+
+      # Re-generate key files for the apply job container since it runs on a clean VM
+      - name: Generate Temporary SSH Keys
+        run: |
+          mkdir -p keys
+          ssh-keygen -t rsa -b 4096 -f ./keys/id_rsa -N ""
 
       - name: Download Plan Artifact
         uses: actions/download-artifact@v4
